@@ -1027,6 +1027,9 @@ async function upsertStudent(ctx: any, body: any) {
   if (age !== null && (!Number.isInteger(age) || age < 1 || age > 120)) throw new Error("Enter a valid student age between 1 and 120, or leave it blank.");
   if (sex !== "Male" && sex !== "Female") throw new Error("Student sex must be Male or Female.");
 
+  const reminderLanguage = lower(s.reminderLanguage || currentStudent?.reminderLanguage || "en");
+  if (!["en", "fr", "ar"].includes(reminderLanguage)) throw new Error("Choose English, French, or Arabic.");
+
   const cleanStudent = {
     id: studentId,
     name: fullName,
@@ -1038,6 +1041,7 @@ async function upsertStudent(ctx: any, body: any) {
     pay: text(s.pay) || "pending",
     sur: Array.isArray(s.sur) ? s.sur : [],
     teacher: teacherUsername,
+    reminderLanguage,
   };
 
   const students = Array.isArray(state.students) ? [...state.students] : [];
