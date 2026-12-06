@@ -3690,19 +3690,38 @@ function reminderArabicDigits(value){const map={'0':'٠','1':'١','2':'٢','3':'
 function reminderCurrentSurah(student,lang){
  const explicit=[student.currentSurah,student.current_surah,student.activeSurah,student.active_surah,student.surahInProgress,student.surah_in_progress,student.memorizingSurah,student.memorizing_surah];
  for(const value of explicit){
-  const raw=value&&typeof value==='object'?(value.name||value.english||value.surah||value.title):value;
+  const raw=value&&typeof value==='object'?(value.number||value.name||value.english||value.surah||value.title):value;
   if(raw!==undefined&&raw!==null&&String(raw).trim()){
-   if(typeof raw==='number'&&raw>=1&&raw<=114)return SUR[raw-1];
+   const numeric=Number(raw);
+   if(Number.isInteger(numeric)&&numeric>=2&&numeric<=114){
+    const meta=SUR_META[numeric-1],label=lang==='ar'&&meta?meta.arabic:SUR[numeric-1];
+    return (lang==='ar'?'سورة ':lang==='fr'?'Sourate ':'Surah ')+label;
+   }
+   const normalized=String(raw).trim().toLowerCase();
+   const index=SUR.findIndex(name=>name.toLowerCase()===normalized);
+   if(index>=1&&index<114){
+    const meta=SUR_META[index],label=lang==='ar'&&meta?meta.arabic:SUR[index];
+    return (lang==='ar'?'سورة ':lang==='fr'?'Sourate ':'Surah ')+label;
+   }
    return String(raw).trim();
   }
  }
  const memorized=Array.isArray(student.sur)?student.sur:[];
- if(!memorized.length)return '';
- const done=new Set(memorized.map(value=>String(value&&typeof value==='object'?(value.name||value.english||value.surah||''):value).trim().toLowerCase()).filter(Boolean));
- const nextIndex=SUR.findIndex(name=>!done.has(name.toLowerCase()));
- if(nextIndex<0)return lang==='ar'?'مراجعة القرآن الكريم':lang==='fr'?'Révision du Coran':'Qur’an revision';
- const meta=SUR_META[nextIndex],name=lang==='ar'&&meta?meta.arabic:SUR[nextIndex];
- return (lang==='ar'?'سورة ':lang==='fr'?'Sourate ':'Surah ')+name;
+ const numbers=memorized.map(value=>{
+  if(value&&typeof value==='object'){
+   const n=Number(value.number??value.surahNumber??value.surah_number??value.id);
+   if(Number.isInteger(n)&&n>=2&&n<=114)return n;
+   value=value.name||value.english||value.surah||value.title||'';
+  }
+  const n=Number(value);
+  if(Number.isInteger(n)&&n>=2&&n<=114)return n;
+  const index=SUR.findIndex(name=>name.toLowerCase()===String(value).trim().toLowerCase());
+  return index>=1?index+1:null;
+ }).filter(n=>Number.isInteger(n)&&n>=2&&n<=114);
+ if(!numbers.length)return '';
+ const currentNumber=Math.min(...numbers);
+ const meta=SUR_META[currentNumber-1],label=lang==='ar'&&meta?meta.arabic:SUR[currentNumber-1];
+ return (lang==='ar'?'سورة ':lang==='fr'?'Sourate ':'Surah ')+label;
 }
 function reminderMessage(student,item,date,zone){
  const lang=reminderLanguageCode(student.reminderLanguage),name=String(student.name||'Student').trim(),teacher=String(teacherName(item.teacher)||item.teacher||'Your teacher').trim();
