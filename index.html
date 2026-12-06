@@ -3660,17 +3660,28 @@ const REMINDER_PHONE_ZONES=[
  {prefix:'33',country:'France',city:'Paris',tz:'Europe/Paris'},{prefix:'34',country:'Spain',city:'Madrid',tz:'Europe/Madrid'},
  {prefix:'49',country:'Germany',city:'Berlin',tz:'Europe/Berlin'},{prefix:'39',country:'Italy',city:'Rome',tz:'Europe/Rome'},
  {prefix:'32',country:'Belgium',city:'Brussels',tz:'Europe/Brussels'},{prefix:'41',country:'Switzerland',city:'Zurich',tz:'Europe/Zurich'},
- {prefix:'1',country:'United States / Canada',city:'New York',tz:'America/New_York'},{prefix:'971',country:'United Arab Emirates',city:'Dubai',tz:'Asia/Dubai'},
+ {prefix:'971',country:'United Arab Emirates',city:'Dubai',tz:'Asia/Dubai'},
  {prefix:'966',country:'Saudi Arabia',city:'Riyadh',tz:'Asia/Riyadh'},{prefix:'91',country:'India',city:'New Delhi',tz:'Asia/Kolkata'},
  {prefix:'92',country:'Pakistan',city:'Karachi',tz:'Asia/Karachi'},{prefix:'60',country:'Malaysia',city:'Kuala Lumpur',tz:'Asia/Kuala_Lumpur'},
- {prefix:'62',country:'Indonesia',city:'Jakarta',tz:'Asia/Jakarta'},{prefix:'61',country:'Australia',city:'Sydney',tz:'Australia/Sydney'}
+ {prefix:'62',country:'Indonesia',city:'Jakarta',tz:'Asia/Jakarta'},
 ];
 function reminderPhoneZone(student){
  const saved=String(student?.timeZone||student?.timezone||'').trim(),digits=String(student?.phone||'').replace(/\D/g,'').replace(/^00/,'');
  const match=REMINDER_PHONE_ZONES.slice().sort((x,y)=>y.prefix.length-x.prefix.length).find(x=>digits.startsWith(x.prefix));
- if(saved){try{new Intl.DateTimeFormat('en',{timeZone:saved}).format(new Date());return {tz:saved,country:student.country||match?.country||'local time',city:student.city||student.location||match?.city||''}}catch(e){}}
- if(match)return match;
- const country=String(student?.country||'').trim().toLowerCase();return REMINDER_PHONE_ZONES.find(x=>x.country.toLowerCase()===country)||null;
+ const city=String(student?.city||student?.location||'').trim();
+ if(saved){try{new Intl.DateTimeFormat('en',{timeZone:saved}).format(new Date());return {tz:saved,country:student.country||match?.country||'local time',city}}catch(e){}}
+ if(match)return {...match,city};
+ const country=String(student?.country||'').trim().toLowerCase(),found=REMINDER_PHONE_ZONES.find(x=>x.country.toLowerCase()===country);
+ return found?{...found,city}:null;
+}
+function reminderWhatsAppNumber(student){
+ const digits=String(student?.phone||'').replace(/\D/g,'').replace(/^00/,'');
+ // Senegal's national mobile/fixed numbers are nine digits; add +221 when stored locally.
+ if(digits.length===9&&/^[37]/.test(digits))return '221'+digits;
+ return digits;
+}
+function reminderPreviewHtml(message){
+ return esc(message).replace(/\*([^*\n]+)\*/g,'<strong>$1</strong>').replace(/_([^_\n]+)_/g,'<em>$1</em>');
 }
 function reminderFormatDate(date,lang){const locale=lang==='fr'?'fr-FR':lang==='ar'?'ar':'en-GB';return new Intl.DateTimeFormat(locale,{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Africa/Dakar'}).format(date)}
 function reminderTime(date,tz,lang){const locale=lang==='fr'?'fr-FR':lang==='ar'?'ar':'en-GB';return new Intl.DateTimeFormat(locale,{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:tz}).format(date)}
@@ -3685,6 +3696,7 @@ function reminderMessage(student,item,date,zone){
  if(lang==='fr')message='**Rappel automatique de l’Al-Ahruf International Academy**\n\nAssalamu Alaikum !\n\n**Cher/Chère '+name+',**\n\nPetit rappel : votre **prochain cours aura lieu '+relative+' à '+senegalTime+' (heure du Sénégal)**'+(localTime?' et à **'+localTime+' (heure locale de '+localLabel+')**':'')+'.\n\n**Détails du cours :**\n- **Enseignant :** Oustaz '+teacher+'\n- **Sourate / leçon :** '+lesson+'\n- **Date :** '+reminderFormatDate(date,lang)+'\n\nVeuillez *bien réviser* et **venir bien préparé(e)**.\n\nQu’Allah bénisse vos efforts !\n\n**Al-Ahruf International Academy**\n*Nurturing faith, enhancing learning.*';
  else if(lang==='ar'){message='**تذكير آلي من أكاديمية الأحرف الدولية**\n\nالسلام عليكم ورحمة الله وبركاته\n\n**عزيزي/عزيزتي '+name+'،**\n\nنذكّرك بأن **حصتك القادمة '+relative+' الساعة '+senegalTime+' بتوقيت السنغال**'+(localTime?'، والساعة **'+localTime+' بتوقيت '+localLabel+'**':'')+'.\n\n**تفاصيل الحصة:**\n- **الأستاذ:** الأستاذ '+teacher+'\n- **السورة / الدرس:** '+lesson+'\n- **التاريخ:** '+reminderFormatDate(date,lang)+'\n\nيرجى *المراجعة جيدًا* و**الحضور مستعدًا**.\n\nبارك الله في جهودك!\n\n**أكاديمية الأحرف الدولية**\n*Nurturing faith, enhancing learning.*';message=reminderArabicDigits(message)}
  else message='**Automatic Reminder from Al-Ahruf International Academy**\n\nAssalamu Alaikum!\n\n**Dear '+name+',**\n\nThis is a friendly reminder that your **next class is '+relative+' at '+senegalTime+' (Senegal time)**'+(localTime?' and **'+localTime+' (local time in '+localLabel+')**':'')+'.\n\n**Class details:**\n- **Teacher:** Oustaz '+teacher+'\n- **Surah / lesson:** '+lesson+'\n- **Date:** '+reminderFormatDate(date,lang)+'\n\nPlease *revise well* and **come prepared**.\n\nMay Allah bless your efforts!\n\n**Al-Ahruf International Academy**\n*Nurturing faith, enhancing learning.*';
+ message=message.replace(/\*\*(.*?)\*\*/g,'\u0001$1\u0001').replace(/\*([^*\n]+)\*/g,'_$1_').replace(/\u0001(.*?)\u0001/g,'*$1*');
  return message;
 }
 function sendClassReminders(timetableId){
@@ -3695,9 +3707,9 @@ function sendClassReminders(timetableId){
  const students=(Array.isArray(item.students)?item.students:[]).map(id=>(S.students||[]).find(s=>String(s.id||'').toLowerCase()===String(id||'').toLowerCase())).filter(Boolean);
  if(!students.length)return toast('No students are assigned to this class.');
  const rows=students.map(student=>{
-  const zone=reminderPhoneZone(student),message=reminderMessage(student,item,next.date,zone),phone=String(student.phone||'').replace(/\D/g,'').replace(/^00/,'');
+  const zone=reminderPhoneZone(student),message=reminderMessage(student,item,next.date,zone),phone=reminderWhatsAppNumber(student);
   const ready=phone.length>=7,link=ready?'https://wa.me/'+phone+'?text='+encodeURIComponent(message):'';
-  return '<div class="card" style="margin:9px 0;padding:12px"><div class="row between"><b>'+esc(student.name||student.id)+'</b><span class="badge">'+esc(reminderLanguageLabel(student.reminderLanguage))+'</span></div><div class="mute" style="margin:4px 0 9px">'+esc(zone?(zone.city||zone.country):'Local time zone not identified from phone number')+'</div><div style="white-space:pre-wrap;font-size:.82rem;max-height:150px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:9px;margin-bottom:9px">'+esc(message)+'</div>'+(ready?'<a class="btn" href="'+esc(link)+'" target="_blank" rel="noopener">Open WhatsApp for '+esc(student.name||'student')+'</a>':'<span class="badge overdue">Missing or invalid phone number</span>')+'</div>';
+  return '<div class="card" style="margin:9px 0;padding:12px"><div class="row between"><b>'+esc(student.name||student.id)+'</b><span class="badge">'+esc(reminderLanguageLabel(student.reminderLanguage))+'</span></div><div class="mute" style="margin:4px 0 9px">'+esc(zone?(zone.city||zone.country):'Local time zone not identified from phone number')+'</div><div style="white-space:pre-wrap;font-size:.82rem;max-height:150px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:9px;margin-bottom:9px">'+reminderPreviewHtml(message)+'</div>'+(ready?'<a class="btn" href="'+esc(link)+'" target="_blank" rel="noopener">Open WhatsApp for '+esc(student.name||'student')+'</a>':'<span class="badge overdue">Missing or invalid phone number</span>')+'</div>';
  }).join('');
  modal('Class reminders · '+esc(item.course||'Quran class'),'<p class="mute">Next class: <b>'+esc(reminderFormatDate(next.date,'en'))+'</b> · '+esc(reminderTime(next.date,'Africa/Dakar','en'))+' Senegal time. WhatsApp opens a prepared message for each student; press Send in WhatsApp to deliver it.</p>'+rows,()=>true,'Close');
 }
