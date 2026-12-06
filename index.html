@@ -3730,11 +3730,15 @@ function reminderMessage(student,item,date,zone){
  const senegalTime=reminderTime(date,'Africa/Dakar',lang),localTime=zone&&zone.tz!=='Africa/Dakar'?reminderTime(date,zone.tz,lang):'',localLabel=zone?(zone.city||zone.country):'';
  const now=new Date(),diff=Math.round((Date.UTC(date.getUTCFullYear(),date.getUTCMonth(),date.getUTCDate())-Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()))/86400000);
  const relative=lang==='fr'?(diff===0?'aujourd’hui':diff===1?'demain':'le '+reminderFormatDate(date,lang)):(lang==='ar'?(diff===0?'اليوم':diff===1?'غدًا':'يوم '+reminderFormatDate(date,lang)):(diff===0?'today':diff===1?'tomorrow':'on '+reminderFormatDate(date,lang)));
+ const timeText=senegalTime+' ('+(lang==='fr'?'heure du Sénégal':lang==='ar'?'بتوقيت السنغال':'Senegal time')+')'+(localTime?' / '+localTime+' ('+localLabel+')':'');
  let message='';
- if(lang==='fr')message='**Rappel automatique**\n\nAssalamu Alaikum, **'+name+'** !\n\nRappel : cours **'+relative+' à '+senegalTime+' (heure du Sénégal)**'+(localTime?' / '+localTime+' ('+localLabel+')':'')+'.\n**Enseignant :** Oustaz '+teacher+'\n**Leçon :** '+lesson+'\n\nMerci de bien réviser et d’être à l’heure.\n**Al-Ahruf International Academy**';
- else if(lang==='ar')message='**تذكير تلقائي**\n\nالسلام عليكم، **'+name+'**\n\nتذكير: حصتك **'+relative+' الساعة '+senegalTime+' بتوقيت السنغال**'+(localTime?' / '+localTime+' بتوقيت '+localLabel:'')+'.\n**الأستاذ:** الأستاذ '+teacher+'\n**الدرس:** '+lesson+'\n\nيرجى المراجعة والحضور في الوقت.\n**أكاديمية الأحرف الدولية**';
- else message='**🤖 Automatic Reminder**\n\nAssalamu Alaikum, **'+name+'**!\n\nReminder: your class is **'+relative+' at '+senegalTime+' (Senegal time)**'+(localTime?' / '+localTime+' ('+localLabel+')':'')+'.\n**Teacher:** Oustaz '+teacher+'\n**Lesson:** '+lesson+'\n\nPlease revise well and come prepared🙏\n**Al-Ahruf International Academy**';
- message=message.replace(/\*\*(.*?)\*\*/g,'\u0001$1\u0001').replace(/\*([^*\\n]+)\*/g,'_$1_').replace(/\u0001(.*?)\u0001/g,'*$1*');
+ if(lang==='fr'){
+  message='Rappel automatique\n\nAssalamu Alaikum, '+name+' !\n\nRappel : votre cours est '+relative+' à '+timeText+'.\nEnseignant : Oustaz '+teacher+'\nLeçon : '+lesson+'\n\nMerci de bien réviser et de venir préparé(e).\nAl-Ahruf International Academy';
+ }else if(lang==='ar'){
+  message='تذكير تلقائي\n\nالسلام عليكم، '+name+'\n\nتذكير: حصتك '+relative+' الساعة '+senegalTime+' بتوقيت السنغال'+(localTime?' / '+localTime+' بتوقيت '+localLabel:'')+'.\nالأستاذ: الأستاذ '+teacher+'\nالدرس: '+lesson+'\n\nيرجى المراجعة جيدًا والحضور مستعدًا.\nأكاديمية الأحرف الدولية';
+ }else{
+  message='\u{1F916} Automatic Reminder\n\nAssalamu Alaikum, '+name+'!\n\nReminder: your class is '+relative+' at '+timeText+'.\nTeacher: Oustaz '+teacher+'\nLesson: '+lesson+'\n\nPlease revise well and come prepared \u{1F64F}\nAl-Ahruf International Academy';
+ }
  return lang==='ar'?reminderArabicDigits(message):message;
 }
 function sendClassReminders(timetableId){
