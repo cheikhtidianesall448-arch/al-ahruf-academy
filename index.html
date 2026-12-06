@@ -3599,6 +3599,17 @@ function notifications(){const list=[...(S.notifications||[])].sort((a,b)=>Strin
  });
  return best;
 }
+function nextScheduledClasses(entries){
+  const first=nextScheduledClass(entries);if(!first)return [];
+  const dayNames=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],now=new Date(),target=first.date.getTime(),matches=[];
+  (entries||[]).forEach(item=>{
+   const day=dayNames.indexOf(String(item.day||''));if(day<0||!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(String(item.start||'')))return;
+   const [hh,mm]=item.start.split(':').map(Number),date=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate(),hh,mm,0,0));
+   let add=(day-now.getUTCDay()+7)%7;date.setUTCDate(date.getUTCDate()+add);if(date<=now)date.setUTCDate(date.getUTCDate()+7);
+   if(date.getTime()===target&&!matches.some(x=>String(x.item.id)===String(item.id)))matches.push({item,date});
+  });
+  return matches.sort((a,b)=>a.date-b.date);
+}
 function countdownParts(timestamp){
   const left=Number(timestamp)-Date.now();
   if(left<=0)return 'Starting now';
@@ -4961,8 +4972,8 @@ function myclass(){
  if(student){
   const now=new Date(),day=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][now.getUTCDay()],minutes=now.getUTCHours()*60+now.getUTCMinutes();
   const active=schedule.find(item=>{if(String(item.day||'').toLowerCase()!==day.toLowerCase())return false;const [sh,sm]=String(item.start||'').split(':').map(Number),[eh,em]=String(item.end||'').split(':').map(Number);return [sh,sm,eh,em].every(Number.isFinite)&&minutes>=sh*60+sm&&minutes<eh*60+em});
-  if(active){notice='<div class="card" style="margin-bottom:12px;background:#e8f7e9;border:1px solid #9bd6a2;color:#185c2b"><b style="font-size:1.08em">Class time!</b><div style="margin-top:4px;font-weight:700">'+esc(active.course||'Quran class')+'</div><div style="margin-top:3px">Your teacher: '+esc(teacherName(active.teacher))+' · Ends at '+esc(active.end||'')+' · Senegal time (UTC+0)</div><div style="margin-top:6px;font-weight:700">Connecting to your class…</div></div>';const next=nextScheduledClass(schedule.filter(item=>String(item.id)!==String(active.id)));if(next)notice+=nextClassNotice(next,'Your next class');}
-  else{const next=nextScheduledClass(schedule);if(next)notice='<div class="card" style="margin-bottom:12px;border-left:4px solid var(--gold)"><div class="mute">UPCOMING CLASS · SENEGAL TIME (UTC+0)</div><b>'+esc(next.item.course||'Quran class')+'</b><div data-next-class-timestamp="'+next.date.getTime()+'" data-prefix="Your next class in " style="margin-top:5px;font-weight:750">Calculating…</div><div class="mute">'+esc(next.item.day||'')+' · '+esc(next.item.start||'')+' · Teacher: '+esc(teacherName(next.item.teacher))+'</div></div>';}
+  if(active){notice='<div class="card" style="margin-bottom:12px;background:#e8f7e9;border:1px solid #9bd6a2;color:#185c2b"><b style="font-size:1.08em">Class time!</b><div style="margin-top:4px;font-weight:700">'+esc(active.course||'Quran class')+'</div><div style="margin-top:3px">Your teacher: '+esc(teacherName(active.teacher))+' · Ends at '+esc(active.end||'')+' · Senegal time (UTC+0)</div><div style="margin-top:6px;font-weight:700">Connecting to your class…</div></div>';const next=nextScheduledClass(schedule.filter(item=>String(item.id)!==String(active.id)));notice+=nextScheduledClasses(schedule.filter(item=>String(item.id)!==String(active.id))).map(next=>nextClassNotice(next,'Your next class')).join('');}
+  else{const upcoming=nextScheduledClasses(schedule);if(upcoming.length)notice=upcoming.map(next=>'<div class="card" style="margin-bottom:12px;border-left:4px solid var(--gold)"><div class="mute">UPCOMING CLASS · SENEGAL TIME (UTC+0)</div><b>'+esc(next.item.course||'Quran class')+'</b><div data-next-class-timestamp="'+next.date.getTime()+'" data-prefix="Your next class in " style="margin-top:5px;font-weight:750">Calculating…</div><div class="mute">'+esc(next.item.day||'')+' · '+esc(next.item.start||'')+' · Teacher: '+esc(teacherName(next.item.teacher))+'</div></div>').join('');}
   }
  else if(teacher){
   const now=new Date(),day=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][now.getUTCDay()],minutes=now.getUTCHours()*60+now.getUTCMinutes();
@@ -4974,15 +4985,15 @@ function myclass(){
   if(active){
    notice='<div class="card" style="margin-bottom:12px;background:#e8f7e9;border:1px solid #9bd6a2;color:#185c2b"><b style="font-size:1.08em">Class time!</b><div style="margin-top:4px;font-weight:700">'+esc(active.course||'Quran class')+'</div><div style="margin-top:3px">Ends at '+esc(active.end||'')+' · Senegal time (UTC+0)</div></div>';
    const next=nextScheduledClass(schedule.filter(item=>String(item.id)!==String(active.id)));
-   if(next)notice+=nextClassNotice(next,'Your next class');
-  }else notice=nextClassNotice(nextScheduledClass(schedule),'Your next class');
+   notice+=nextScheduledClasses(schedule.filter(item=>String(item.id)!==String(active.id))).map(next=>nextClassNotice(next,'Your next class')).join('');
+  }else notice=nextScheduledClasses(schedule).map(next=>nextClassNotice(next,'Your next class')).join('');
  }
  else if(admin)notice=(S.teachers||[]).map(tr=>nextClassNotice(nextScheduledClass((S.timetable||[]).filter(x=>[tr.username,tr.name,tr.id].some(v=>String(x.teacher||'').trim().toLowerCase()===String(v||'').trim().toLowerCase()))),"Teacher "+(tr.name||tr.username)+"’s next class")).join('');
  if(window._nextClassTimer){clearInterval(window._nextClassTimer);window._nextClassTimer=null}
  updateNextClassCountdown();window._nextClassTimer=setInterval(updateNextClassCountdown,60000);
  const cards=schedule.map(item=>{
   const students=(Array.isArray(item.students)?item.students:[]).map(sid=>(S.students||[]).find(x=>String(x.id||'').toLowerCase()===String(sid||'').toLowerCase())).filter(Boolean);
-  let actions='';
+  let actions=(admin||(teacher&&[user.username,user.id,user.name].some(v=>String(item.teacher||'').trim().toLowerCase()===String(v||'').trim().toLowerCase())))?'<button class="btn gold sm" onclick="sendClassReminders(\\''+esc(item.id)+'\\')">Send reminder</button>':'';
   return '<div class="card" style="margin-bottom:12px"><h3 style="margin:0 0 6px">'+esc(item.course||'Quran class')+'</h3><div class="mute">'+esc(item.day||'')+' · '+esc(item.start||'')+'–'+esc(item.end||'')+' · Senegal time (UTC+0)</div><div class="mute" style="margin-top:5px">Teacher: '+esc(teacherName(item.teacher))+(teacher?' · Students: '+esc(students.map(x=>x.name||x.id).join(', ')||'None assigned'):'')+'</div>'+(students.length>1?'<div class="tag" style="margin-top:8px">Group class · '+students.length+' students together</div>':'')+(actions?'<div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap">'+actions+'</div>':'')+'</div>';
  }).join('');
  return notice+'<div class="row between" style="margin-bottom:12px"><div><h3>MyClass</h3><span class="mute">Your timetable is for class planning only. Start a voice or video call with any academy user at any time from your private discussion.</span></div></div>'+(cards||'<div class="card mute">No scheduled classes are assigned here yet. Please check the timetable or contact the administrator.</div>');
