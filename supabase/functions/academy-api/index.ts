@@ -1064,6 +1064,31 @@ async function upsertStudent(ctx: any, body: any) {
   return { ok: true, state: cleanState(state), studentId };
 }
 
+
+async function setStudentReminderLanguage(ctx: any, body: any) {
+  const profile = await requireStaff(ctx, ["admin", "teacher"]);
+  const studentId = lower(body.studentId), language = lower(body.language);
+  if (!studentId) throw new Error("Student ID is required.");
+  if (!["en", "fr", "ar"].includes(language)) throw new Error("Choose English, French, or Arabic.");
+  const state = await getAcademyState(ctx);
+  const student = (state.students || []).find((item: any) => lower(item?.id) === studentId);
+  if (!student) throw new Error("Student not found.");
+  if (normalizedRole(profile.role) === "teacher") {
+    const me = lower(profile.username);
+    const teacherRecord = (state.teachers || []).find((item: any) => lower(item?.username) === me);
+    const teacherName = lower(teacherRecord?.name || profileName(profile));
+    const assigned = lower(student.teacher);
+    const assignedRecord = (state.teachers || []).find((item: any) => lower(item?.username) === assigned || lower(item?.name) === assigned);
+    if (assigned !== me && assigned !== teacherName && lower(assignedRecord?.username) !== me) {
+      throw new Error("You can update reminder language only for your assigned students.");
+    }
+  }
+  student.reminderLanguage = language;
+  const { error } = await ctx.supabaseAdmin.from("academy_state").update({ state: cleanState(state), updated_at: new Date().toISOString() }).eq("id", 1);
+  if (error) throw error;
+  return { ok: true, studentId: student.id, reminderLanguage: language };
+}
+
 async function updateStudentSurahs(ctx: any, body: any) {
   const profile = await requireStaff(ctx, ["admin", "teacher"]);
   const studentId = text(body.studentId);
@@ -2530,6 +2555,10 @@ export default {
 
         if (action === "upsert_student") {
           return json(await upsertStudent(ctx, body));
+        }
+
+        if (action === "set_student_reminder_language") {
+          return json(await setStudentReminderLanguage(ctx, body));
         }
 
         if (action === "update_student_surahs") {
