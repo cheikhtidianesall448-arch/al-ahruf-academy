@@ -4988,7 +4988,7 @@ function myclass(){
    notice+=nextScheduledClasses(schedule.filter(item=>String(item.id)!==String(active.id))).map(next=>nextClassNotice(next,'Your next class')).join('');
   }else notice=nextScheduledClasses(schedule).map(next=>nextClassNotice(next,'Your next class')).join('');
  }
- else if(admin)notice=(S.teachers||[]).map(tr=>nextScheduledClasses((S.timetable||[]).filter(x=>[tr.username,tr.name,tr.id].some(v=>String(x.teacher||'').trim().toLowerCase()===String(v||'').trim().toLowerCase()))).map(next=>nextClassNotice(next,"Teacher "+(tr.name||tr.username)+"’s next class")).join('')).join('');
+ else if(admin)notice=nextScheduledClasses(schedule).map(next=>nextClassNotice(next,'Next class')).join('');
  if(window._nextClassTimer){clearInterval(window._nextClassTimer);window._nextClassTimer=null}
  updateNextClassCountdown();window._nextClassTimer=setInterval(updateNextClassCountdown,60000);
  const cards=schedule.map(item=>{
