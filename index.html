@@ -3687,8 +3687,27 @@ function reminderPreviewHtml(message){
 function reminderFormatDate(date,lang){const locale=lang==='fr'?'fr-FR':lang==='ar'?'ar':'en-GB';return new Intl.DateTimeFormat(locale,{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Africa/Dakar'}).format(date)}
 function reminderTime(date,tz,lang){const locale=lang==='fr'?'fr-FR':lang==='ar'?'ar':'en-GB';return new Intl.DateTimeFormat(locale,{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:tz}).format(date)}
 function reminderArabicDigits(value){const map={'0':'٠','1':'١','2':'٢','3':'٣','4':'٤','5':'٥','6':'٦','7':'٧','8':'٨','9':'٩'};return String(value).replace(/[0-9]/g,d=>map[d])}
+function reminderCurrentSurah(student,lang){
+ const explicit=[student.currentSurah,student.current_surah,student.activeSurah,student.active_surah,student.surahInProgress,student.surah_in_progress,student.memorizingSurah,student.memorizing_surah];
+ for(const value of explicit){
+  const raw=value&&typeof value==='object'?(value.name||value.english||value.surah||value.title):value;
+  if(raw!==undefined&&raw!==null&&String(raw).trim()){
+   if(typeof raw==='number'&&raw>=1&&raw<=114)return SUR[raw-1];
+   return String(raw).trim();
+  }
+ }
+ const memorized=Array.isArray(student.sur)?student.sur:[];
+ if(!memorized.length)return '';
+ const done=new Set(memorized.map(value=>String(value&&typeof value==='object'?(value.name||value.english||value.surah||''):value).trim().toLowerCase()).filter(Boolean));
+ const nextIndex=SUR.findIndex(name=>!done.has(name.toLowerCase()));
+ if(nextIndex<0)return lang==='ar'?'مراجعة القرآن الكريم':lang==='fr'?'Révision du Coran':'Qur’an revision';
+ const meta=SUR_META[nextIndex],name=lang==='ar'&&meta?meta.arabic:SUR[nextIndex];
+ return (lang==='ar'?'سورة ':lang==='fr'?'Sourate ':'Surah ')+name;
+}
 function reminderMessage(student,item,date,zone){
- const lang=reminderLanguageCode(student.reminderLanguage),name=String(student.name||'Student').trim(),teacher=String(teacherName(item.teacher)||item.teacher||'Your teacher').trim(),lesson=String(item.surah||item.surahName||item.course||'Qur’an lesson').trim();
+ const lang=reminderLanguageCode(student.reminderLanguage),name=String(student.name||'Student').trim(),teacher=String(teacherName(item.teacher)||item.teacher||'Your teacher').trim();
+ const currentSurah=reminderCurrentSurah(student,lang),baseLesson=String(item.surah||item.surahName||student.lesson||student.currentLesson||student.current_lesson||item.course||'Qur’an lesson').trim();
+ const lesson=currentSurah?(baseLesson+' — '+currentSurah):baseLesson;
  const senegalTime=reminderTime(date,'Africa/Dakar',lang),localTime=zone&&zone.tz!=='Africa/Dakar'?reminderTime(date,zone.tz,lang):'',now=new Date();
  const diff=Math.round((Date.UTC(date.getUTCFullYear(),date.getUTCMonth(),date.getUTCDate())-Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()))/86400000);
  const relative=lang==='fr'?(diff===0?'aujourd’hui':diff===1?'demain':'le '+reminderFormatDate(date,lang)):(lang==='ar'?(diff===0?'اليوم':diff===1?'غدًا':'يوم '+reminderFormatDate(date,lang)):(diff===0?'today':diff===1?'tomorrow':'on '+reminderFormatDate(date,lang)));
