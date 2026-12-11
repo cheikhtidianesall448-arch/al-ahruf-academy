@@ -3589,9 +3589,9 @@ async function deletePlatformMessage(id){
 async function markNotice(id){if(ONLINE){try{const r=await onlineApi('mark_notification_read',{id});if(r.state){S.messages=r.state.messages||S.messages;S.notifications=r.state.notifications||S.notifications}}catch(e){toast(e.message)}}else{const n=(S.notifications||[]).find(x=>x.id===id);if(n)n.read=true;save()}render()}
 function notifications(){const list=[...(S.notifications||[])].sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));return '<div class="row between" style="margin-bottom:12px"><div><h3>Notifications</h3><span class="mute">Messages, payment reminders and academy alerts.</span></div></div><div class="card">'+(list.map(n=>'<div class="row between" style="padding:12px 0;border-bottom:1px solid var(--line);opacity:'+(n.read?'.6':'1')+'"><div><b>'+esc(n.title)+'</b><div class="mute">'+esc(n.body)+'</div></div>'+(n.read?'':'<button class="btn ghost sm" onclick="markNotice(\''+esc(n.id)+'\')">Mark read</button>')+'</div>').join('')||'<p class="mute">No notifications.</p>')+'</div>'}function nextScheduledClass(entries){
  // Timetable entries use Senegal time (Africa/Dakar, UTC+0), regardless of the viewer's location.
- const dayNames=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],now=new Date();let best=null;
+ const dayNames=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'],now=new Date();let best=null;
  (entries||[]).forEach(item=>{
-  const day=dayNames.indexOf(String(item.day||''));if(day<0||!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(item.start||'')))return;
+  const day=dayNames.indexOf(String(item.day||'').trim().toLowerCase());if(day<0||!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(item.start||'')))return;
   const [hh,mm]=item.start.split(':').map(Number);
   const date=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate(),hh,mm,0,0));
   let add=(day-now.getUTCDay()+7)%7;date.setUTCDate(date.getUTCDate()+add);if(date<=now)date.setUTCDate(date.getUTCDate()+7);
@@ -3601,9 +3601,9 @@ function notifications(){const list=[...(S.notifications||[])].sort((a,b)=>Strin
 }
 function nextScheduledClasses(entries){
   const first=nextScheduledClass(entries);if(!first)return [];
-  const dayNames=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],now=new Date(),target=first.date.getTime(),matches=[];
+  const dayNames=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'],now=new Date(),target=first.date.getTime(),matches=[];
   (entries||[]).forEach(item=>{
-   const day=dayNames.indexOf(String(item.day||''));if(day<0||!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(item.start||'')))return;
+   const day=dayNames.indexOf(String(item.day||'').trim().toLowerCase());if(day<0||!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(item.start||'')))return;
    const [hh,mm]=item.start.split(':').map(Number),date=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate(),hh,mm,0,0));
    let add=(day-now.getUTCDay()+7)%7;date.setUTCDate(date.getUTCDate()+add);if(date<=now)date.setUTCDate(date.getUTCDate()+7);
    if(date.getTime()===target&&!matches.some(x=>String(x.item.id)===String(item.id)))matches.push({item,date});
@@ -3801,8 +3801,8 @@ function timetable(){
 }
 function attendanceDateLabel(date){const locale=currentLang==='fr'?'fr-FR':currentLang==='ar'?'ar':'en-GB';return new Date(date+'T12:00:00Z').toLocaleDateString(locale,{year:'numeric',month:'short',day:'numeric',timeZone:'UTC'})}
 function scheduledClassCountdown(item){
- const dayNames=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
- const day=dayNames.indexOf(String(item.day||''));
+ const dayNames=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
+ const day=dayNames.indexOf(String(item.day||'').trim().toLowerCase());
  if(day<0||!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(item.start||'')))return null;
  const [hh,mm]=String(item.start).split(':').map(Number);
  const now=new Date(),nowUtc=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate(),now.getUTCHours(),now.getUTCMinutes(),now.getUTCSeconds());
