@@ -37,6 +37,101 @@ function lower(value: unknown) {
   return text(value).toLowerCase();
 }
 
+// Phone calling codes provide a country-level default timezone. Some calling codes
+// cover multiple zones (notably +1 and +7); those use the country's principal
+// reference zone. The academy timetable itself remains anchored to Africa/Dakar.
+const PHONE_COUNTRY_TIME_ZONES: Record<string, string> = {
+  "1":"America/New_York","7":"Europe/Moscow","20":"Africa/Cairo","27":"Africa/Johannesburg",
+  "30":"Europe/Athens","31":"Europe/Amsterdam","32":"Europe/Brussels","33":"Europe/Paris",
+  "34":"Europe/Madrid","36":"Europe/Budapest","39":"Europe/Rome","40":"Europe/Bucharest",
+  "41":"Europe/Zurich","43":"Europe/Vienna","44":"Europe/London","45":"Europe/Copenhagen",
+  "46":"Europe/Stockholm","47":"Europe/Oslo","48":"Europe/Warsaw","49":"Europe/Berlin",
+  "51":"America/Lima","52":"America/Mexico_City","53":"America/Havana","54":"America/Argentina/Buenos_Aires",
+  "55":"America/Sao_Paulo","56":"America/Santiago","57":"America/Bogota","58":"America/Caracas",
+  "60":"Asia/Kuala_Lumpur","61":"Australia/Sydney","62":"Asia/Jakarta","63":"Asia/Manila",
+  "64":"Pacific/Auckland","65":"Asia/Singapore","66":"Asia/Bangkok","81":"Asia/Tokyo",
+  "82":"Asia/Seoul","84":"Asia/Ho_Chi_Minh","86":"Asia/Shanghai","90":"Europe/Istanbul",
+  "91":"Asia/Kolkata","92":"Asia/Karachi","93":"Asia/Kabul","94":"Asia/Colombo",
+  "95":"Asia/Yangon","98":"Asia/Tehran",
+  "211":"Africa/Juba","212":"Africa/Casablanca","213":"Africa/Algiers","216":"Africa/Tunis",
+  "218":"Africa/Tripoli","220":"Africa/Banjul","221":"Africa/Dakar","222":"Africa/Nouakchott",
+  "223":"Africa/Bamako","224":"Africa/Conakry","225":"Africa/Abidjan","226":"Africa/Ouagadougou",
+  "227":"Africa/Niamey","228":"Africa/Lome","229":"Africa/Porto-Novo","230":"Indian/Mauritius",
+  "231":"Africa/Monrovia","232":"Africa/Freetown","233":"Africa/Accra","234":"Africa/Lagos",
+  "235":"Africa/Ndjamena","236":"Africa/Bangui","237":"Africa/Douala","238":"Atlantic/Cape_Verde",
+  "239":"Africa/Sao_Tome","240":"Africa/Malabo","241":"Africa/Libreville","242":"Africa/Brazzaville",
+  "243":"Africa/Kinshasa","244":"Africa/Luanda","245":"Africa/Bissau","248":"Indian/Mahe",
+  "249":"Africa/Khartoum","250":"Africa/Kigali","251":"Africa/Addis_Ababa","252":"Africa/Mogadishu",
+  "253":"Africa/Djibouti","254":"Africa/Nairobi","255":"Africa/Dar_es_Salaam","256":"Africa/Kampala",
+  "257":"Africa/Bujumbura","258":"Africa/Maputo","260":"Africa/Lusaka","261":"Indian/Antananarivo",
+  "263":"Africa/Harare","264":"Africa/Windhoek","265":"Africa/Blantyre","266":"Africa/Maseru",
+  "267":"Africa/Gaborone","268":"Africa/Mbabane","269":"Indian/Comoro",
+  "351":"Europe/Lisbon","352":"Europe/Luxembourg","353":"Europe/Dublin","354":"Atlantic/Reykjavik",
+  "355":"Europe/Tirane","356":"Europe/Malta","357":"Asia/Nicosia","358":"Europe/Helsinki",
+  "359":"Europe/Sofia","370":"Europe/Vilnius","371":"Europe/Riga","372":"Europe/Tallinn",
+  "373":"Europe/Chisinau","374":"Asia/Yerevan","375":"Europe/Minsk","376":"Europe/Andorra",
+  "377":"Europe/Monaco","378":"Europe/San_Marino","380":"Europe/Kyiv","381":"Europe/Belgrade",
+  "385":"Europe/Zagreb","386":"Europe/Ljubljana","387":"Europe/Sarajevo","389":"Europe/Skopje",
+  "420":"Europe/Prague","421":"Europe/Bratislava","423":"Europe/Vaduz",
+  "852":"Asia/Hong_Kong","853":"Asia/Macau","855":"Asia/Phnom_Penh","856":"Asia/Vientiane",
+  "880":"Asia/Dhaka","886":"Asia/Taipei","960":"Indian/Maldives","961":"Asia/Beirut",
+  "962":"Asia/Amman","963":"Asia/Damascus","964":"Asia/Baghdad","965":"Asia/Kuwait",
+  "966":"Asia/Riyadh","967":"Asia/Aden","968":"Asia/Muscat","970":"Asia/Hebron",
+  "971":"Asia/Dubai","972":"Asia/Jerusalem","973":"Asia/Bahrain","974":"Asia/Qatar",
+  "975":"Asia/Thimphu","976":"Asia/Ulaanbaatar","977":"Asia/Kathmandu","992":"Asia/Dushanbe",
+  "993":"Asia/Ashgabat","994":"Asia/Baku","995":"Asia/Tbilisi","996":"Asia/Bishkek",
+  "998":"Asia/Tashkent"
+};
+
+function timezoneFromPhone(phone: unknown) {
+  let digits = text(phone).replace(/[^0-9]/g, "");
+  if (text(phone).startsWith("00")) digits = digits.slice(2);
+  // Senegal's common local format has nine digits and no country prefix.
+  if (!text(phone).startsWith("+") && !text(phone).startsWith("00") && digits.length === 9) {
+    digits = "221" + digits;
+  }
+  const code = Object.keys(PHONE_COUNTRY_TIME_ZONES).sort((a, b) => b.length - a.length)
+    .find((candidate) => digits.startsWith(candidate));
+  return code ? PHONE_COUNTRY_TIME_ZONES[code] : "Africa/Dakar";
+}
+
+function localizeAcademyScheduleItem(item: any, timeZone: string, now = new Date()) {
+  const weekdays = ["sunday","monday","tuesday","wednesday","thursday","friday","saturday"];
+  const academyParts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Dakar", year: "numeric", month: "2-digit", day: "2-digit",
+    weekday: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(now);
+  const part = (name: string) => academyParts.find((p) => p.type === name)?.value || "";
+  const currentDay = weekdays.indexOf(lower(part("weekday")));
+  const targetDay = weekdays.indexOf(normalizeWeekday(item?.day));
+  const [year, month, day] = [Number(part("year")), Number(part("month")), Number(part("day"))];
+  const [startHour, startMinute] = text(item?.start).split(":").map(Number);
+  const [endHour, endMinute] = text(item?.end).split(":").map(Number);
+  if (currentDay < 0 || targetDay < 0 || ![year,month,day,startHour,startMinute,endHour,endMinute].every(Number.isFinite)) return item;
+  const dayOffset = (targetDay - currentDay + 7) % 7;
+  const localParts = (hour: number, minute: number) => {
+    const instant = new Date(Date.UTC(year, month - 1, day + dayOffset, hour, minute));
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone, weekday: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    }).formatToParts(instant);
+    const get = (name: string) => parts.find((p) => p.type === name)?.value || "";
+    return { day: lower(get("weekday")), time: get("hour") + ":" + get("minute") };
+  };
+  try {
+    const start = localParts(startHour, startMinute);
+    const end = localParts(endHour, endMinute);
+    return {
+      ...item,
+      academyDay: item.day, academyStart: item.start, academyEnd: item.end,
+      day: start.day, start: start.time, end: end.time,
+      ...(end.day !== start.day ? { endDay: end.day } : {}),
+      timeZone,
+    };
+  } catch {
+    return item;
+  }
+}
+
 function normalizeClassTitle(value: unknown) {
   return text(value).normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/_/g, " ").replace(/[^\\w\\u0600-\\u06FF]+/g, " ").replace(/\\s+/g, " ").trim();
 }
@@ -83,7 +178,11 @@ function studentState(state: any, username: string) {
   s.assignments = (s.assignments || []).filter((assignment: any) => lower(assignment?.studentId) === id);
   const allBonuses = s.bonuses || [];
   s.bonuses = allBonuses.filter((bonus: any) => lower(bonus?.studentId) === id);
-  s.timetable = (s.timetable || []).filter((item: any) => Array.isArray(item?.students) && item.students.map((studentId: any) => lower(studentId)).includes(id));
+  const studentTimeZone = timezoneFromPhone(me?.phone);
+  s.timeZone = studentTimeZone;
+  s.timetable = (s.timetable || [])
+    .filter((item: any) => Array.isArray(item?.students) && item.students.map((studentId: any) => lower(studentId)).includes(id))
+    .map((item: any) => localizeAcademyScheduleItem(item, studentTimeZone));
   s.classes = (s.classes || []).filter((cls: any) => s.timetable.some((item: any) => text(item?.classCode) ? text(item.classCode) === text(cls?.code) : lower(item?.course) === lower(cls?.title))).map((cls: any) => ({ title: cls.title, code: cls.code }));
   // Share only public leaderboard fields; keep payments, contact details and account data private.
    s.hafizStudents = s.students.filter((student: any) => student?.hafiz === true).map((student: any) => ({ id: String(student?.id ?? ''), name: String(student?.name ?? 'Student'), surahCount: Array.isArray(student?.sur) ? student.sur.length : 0 }));
