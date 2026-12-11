@@ -243,6 +243,9 @@ function teacherState(state: any, username: string) {
     return assignedTeacher === teacher || (!!teacherName && lower(student?.teacher) === teacherName);
   });
   const assignedIds = new Set(assigned.map((student: any) => lower(student?.id)));
+  const teacherTimeZone = timezoneFromPhone(teacherRecord?.phone);
+  s.timeZone = teacherTimeZone;
+  s.timetable = (s.timetable || []).map((item: any) => localizeAcademyScheduleItem(item, teacherTimeZone));
   s.students = assigned;
   s.assignments = (s.assignments || []).filter((assignment: any) => assignedIds.has(lower(assignment?.studentId)));
   s.bonuses = (s.bonuses || []).filter((bonus: any) => assignedIds.has(lower(bonus?.studentId)));
@@ -1540,6 +1543,11 @@ async function getState(ctx: any) {
     : actualRole === "teacher"
       ? teacherState(state, profile.username)
       : cleanState(state);
+  if (actualRole === "admin") {
+    const adminTimeZone = timezoneFromPhone(profile.phone);
+    visibleState.timeZone = adminTimeZone;
+    visibleState.timetable = (visibleState.timetable || []).map((item: any) => localizeAcademyScheduleItem(item, adminTimeZone));
+  }
 
   return {
     user: {
