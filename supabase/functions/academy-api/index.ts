@@ -1699,13 +1699,14 @@ async function recordClassAttendance(ctx: any, body: any) {
   const part = (name: string) => parts.find((p) => p.type === name)?.value || "";
   const date = part("year") + "-" + part("month") + "-" + part("day");
   const weekday = part("weekday");
-  if (normalizeWeekday(item.day) !== normalizeWeekday(weekday)) return { status: "not_yet", message: "It is not time for class yet. Your next scheduled class is " + text(item.day) + " at " + text(item.start) + " (Senegal time)." };
+  const displayItem = localizeAcademyScheduleItem(item, timezoneFromPhone(student.phone), now);
+  if (normalizeWeekday(item.day) !== normalizeWeekday(weekday)) return { status: "not_yet", message: "It is not time for class yet. Your next scheduled class is " + text(displayItem.day) + " at " + text(displayItem.start) + " (your local time)." };
   const [startHour, startMinute] = text(item.start).split(":").map(Number);
   if (!Number.isFinite(startHour) || !Number.isFinite(startMinute) || startHour < 0 || startHour > 23 || startMinute < 0 || startMinute > 59) throw new Error("The timetable start time is invalid. Please ask your teacher to correct it.");
   const nowMinutes = Number(part("hour")) * 60 + Number(part("minute"));
   const startMinutes = startHour * 60 + startMinute;
   const elapsed = nowMinutes - startMinutes;
-  if (elapsed < 0) return { status: "not_yet", message: "It is not time for class yet. Your class starts at " + text(item.start) + " (Senegal time)." };
+  if (elapsed < 0) return { status: "not_yet", message: "It is not time for class yet. Your class starts at " + text(displayItem.start) + " (your local time)." };
   const dayState = state.att[date] && typeof state.att[date] === "object" ? state.att[date] : {};
   const oldRecord = dayState[student.id] && typeof dayState[student.id] === "object" ? dayState[student.id] : {};
   const sessions = oldRecord.sessions && typeof oldRecord.sessions === "object" ? oldRecord.sessions : {};
@@ -2068,7 +2069,8 @@ async function academyChat(ctx: any, body: any) {
   }
 
   const nextClassIntent = /(\b(whe?n|whenn|wen)\b.{0,45}\b(next|class|lesson|course|clas|lessson|cours)\b|\b(next|upcoming|nxt)\s+(class|clas|lesson|lessson|course|cours)\b|\bmy\s+(next\s+)?(class|clas|lesson|lessson|course)\b|\bwhat time\b|\bwhen is my\b.{0,25}\b(class|lesson|course)\b)/i.test(q) || /(quand|kan|qand).{0,40}(prochain|prochaine|cours|séance|seance|classe)|prochain(e)?s?\s+(cours|séance|seance|classe)|mon prochain cours|ma prochaine séance|à quelle heure|a quelle heure|quel est mon prochain cours/i.test(q) || /(متى.{0,35}(الحصة|الدرس|القادم|القادمة)|الحصة القادمة|درسي القادم|حصتي القادمة|موعد حصتي|متى درسي)/i.test(q);  if (nextClassIntent) {
-    const p = new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Dakar",weekday:"long",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date());
+    const assistantTimeZone = role === "student" ? text(state.timeZone) || "Africa/Dakar" : "Africa/Dakar";
+    const p = new Intl.DateTimeFormat("en-GB",{timeZone:assistantTimeZone,weekday:"long",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date());
     const get = (n:string) => p.find((x:any)=>x.type===n)?.value||"";
     const days = ["sunday","monday","tuesday","wednesday","thursday","friday","saturday"];
     const today = days.indexOf(get("weekday").toLowerCase()), now = Number(get("hour"))*60+Number(get("minute"));
@@ -2076,7 +2078,7 @@ async function academyChat(ctx: any, body: any) {
     if(!upcoming.length)return tr("I couldn't find an upcoming class in your timetable. Please ask the administrator to check it.","Je n’ai trouvé aucun prochain cours dans votre planning. Veuillez demander à l’administrateur de le vérifier.","لم أجد حصة قادمة في جدولك. يُرجى سؤال المسؤول للتحقق منه.");
     const n:any=upcoming[0], x=n.x, time=String(Math.floor(n.mins/60)).padStart(2,"0")+":"+String(n.mins%60).padStart(2,"0"), day=n.ahead===0?"today":n.ahead===1?"tomorrow":text(x.day), frday=n.ahead===0?"aujourd’hui":n.ahead===1?"demain":text(x.day), arday=n.ahead===0?"اليوم":n.ahead===1?"غدًا":text(x.day);
     const teacher=text(x.teacher||x.teacherName||"not listed in the timetable"), count=Array.isArray(x.students)?x.students.length:0, course=text(x.course||x.title||"class");
-    return tr("Your next class is "+day+" at "+time+" Senegal time. Course: "+course+". Teacher: "+teacher+". Format: "+(count>1?"group class ("+count+" students)":count===1?"individual class":"not specified in timetable")+".","Votre prochain cours est "+frday+" à "+time+" (heure du Sénégal). Cours : "+course+". Enseignant : "+teacher+". Format : "+(count>1?"cours en groupe ("+count+" élèves)":count===1?"cours individuel":"non précisé")+".","حصتك القادمة "+arday+" الساعة "+time+" بتوقيت السنغال. المقرر: "+course+". المعلم: "+teacher+". النوع: "+(count>1?"حصة جماعية ("+count+" طلاب)":count===1?"حصة فردية":"غير محدد في الجدول")+".");
+    return tr("Your next class is "+day+" at "+time+" local time. Course: "+course+". Teacher: "+teacher+". Format: "+(count>1?"group class ("+count+" students)":count===1?"individual class":"not specified in timetable")+".","Votre prochain cours est "+frday+" à "+time+" (heure locale). Cours : "+course+". Enseignant : "+teacher+". Format : "+(count>1?"cours en groupe ("+count+" élèves)":count===1?"cours individuel":"non précisé")+".","حصتك القادمة "+arday+" الساعة "+time+" بالتوقيت المحلي. المقرر: "+course+". المعلم: "+teacher+". النوع: "+(count>1?"حصة جماعية ("+count+" طلاب)":count===1?"حصة فردية":"غير محدد في الجدول")+".");
   }
 
   // Invoice ownership verification is available only to administrators.
